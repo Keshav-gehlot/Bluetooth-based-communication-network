@@ -149,7 +149,10 @@ fun NearbyScreen(
                                     PeerRow(
                                         peer = peer,
                                         onClick = {
-                                            onNavigateToChat(peer.nodeId, peer.nodeId, peer.displayName)
+                                            val u1 = data.ownDisplayName.lowercase().trim()
+                                            val u2 = peer.nodeId.lowercase().trim()
+                                            val convoId = if (u1 < u2) "dm_${u1}_${u2}" else "dm_${u2}_${u1}"
+                                            onNavigateToChat(convoId, peer.nodeId, peer.displayName)
                                         },
                                         modifier = Modifier.animateItem()
                                     )

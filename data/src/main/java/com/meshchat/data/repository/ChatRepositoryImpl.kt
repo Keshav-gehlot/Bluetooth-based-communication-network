@@ -120,19 +120,22 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     private suspend fun handleIncomingPacket(packet: Packet, ownIdentity: NodeIdentity) {
+        val targetIdLower = packet.targetId?.lowercase()?.trim()
         val isForMe = packet.targetId == null ||
-                packet.targetId == ownIdentity.btNodeId ||
-                packet.targetId == ownIdentity.wifiNodeId ||
-                packet.targetId == ownIdentity.username
+                targetIdLower == ownIdentity.btNodeId.lowercase().trim() ||
+                targetIdLower == ownIdentity.wifiNodeId.lowercase().trim() ||
+                targetIdLower == ownIdentity.username.lowercase().trim()
         if (!isForMe) return
 
         val peer = if (packet.senderId.startsWith("WIFI-")) {
             presenceManager.getPeerByWifiId(packet.senderId)
-        } else {
+        } else if (packet.senderId.startsWith("BT-")) {
             presenceManager.getPeerByBtId(packet.senderId)
+        } else {
+            presenceManager.getPeerByUsername(packet.senderId)
         }
-        val senderUsername = peer?.username ?: packet.senderId.takeLast(6)
-        val senderDisplayName = peer?.username ?: "Peer ...${packet.senderId.takeLast(4)}"
+        val senderUsername = peer?.username ?: packet.senderId
+        val senderDisplayName = peer?.username ?: if (packet.senderId.length > 4) "Peer ...${packet.senderId.takeLast(4)}" else packet.senderId
 
         when (packet.type) {
             PacketType.CHAT -> {
@@ -353,7 +356,7 @@ class ChatRepositoryImpl @Inject constructor(
                 } else {
                     convoId.substringAfter("dm_")
                         .split("_")
-                        .firstOrNull { it != myUsername } ?: ""
+                        .firstOrNull { it != myUsername.lowercase().trim() } ?: ""
                 }
                 val peerName = if (convoId.startsWith("broadcast_")) {
                     val room = convoId.substringAfter("broadcast_")
