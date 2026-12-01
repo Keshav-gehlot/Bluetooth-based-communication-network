@@ -12,7 +12,11 @@ class MeshNode(
     private val config: NodeConfig,
     private val transport: TransportAdapter
 ) {
-    private val deduplicationCache = DeduplicationCache(config.replayWindowMs)
+    private val deduplicationCache = DeduplicationCache(
+        replayWindowMs = config.replayWindowMs,
+        maxEntries = config.maxDedupEntries,
+        maxClockSkewMs = config.maxClockSkewMs
+    )
     private val idsMonitor = IdsMonitor(config)
 
     private val _receivedPackets = MutableSharedFlow<Packet>(
@@ -43,8 +47,10 @@ class MeshNode(
     }
 
     private suspend fun handleIncomingPacket(packet: Packet) {
-        // 1. Deduplication & Replay Check
-        if (deduplicationCache.isDuplicateOrReplay(packet.id)) {
+        // 1. Deduplication & Replay Check (a stale timestamp is a replay even if the ID was forgotten)
+        if (deduplicationCache.isStale(packet.timestamp) ||
+            deduplicationCache.isDuplicateOrReplay(packet.id)
+        ) {
             if (config.idsEnabled) {
                 idsMonitor.reportReplayAttack(packet.id, packet.senderId)
             }
@@ -71,7 +77,8 @@ class MeshNode(
         _receivedPackets.emit(packet)
 
         // 5. Flood forwarding (if not targeted strictly to us)
-        if (packet.targetId == null || packet.targetId != nodeId) {
+        //    Skip the forward if the next hop would already be at the limit: every receiver would drop it.
+        if ((packet.targetId == null || packet.targetId != nodeId) && packet.hopCount + 1 < config.maxHops) {
             val forwardedPacket = packet.copy(hopCount = packet.hopCount + 1)
             transport.sendPacket(forwardedPacket)
         }
