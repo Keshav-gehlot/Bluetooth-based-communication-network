@@ -16,6 +16,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :core:jvmTest --stacktrace
+      - name: Summarise test results (fail if no tests ran)
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(core/build/test-results/jvmTest/*.xml)
+          total=0; failed=0
+          for f in "${files[@]}"; do
+            t=$(grep -o 'tests="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*'); total=$((total + t))
+            x=$(grep -o 'failures="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*'); failed=$((failed + x))
+            echo "$(basename "$f"): $t tests, $x failures"
+          done
+          echo "TOTAL: $total tests, $failed failures"
+          echo "### core JVM tests: $total run, $failed failed" >> "$GITHUB_STEP_SUMMARY"
+          [ "$total" -gt 0 ] || { echo "No tests ran"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
