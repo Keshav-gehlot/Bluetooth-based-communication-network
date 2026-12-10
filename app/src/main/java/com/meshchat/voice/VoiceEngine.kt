@@ -1,6 +1,8 @@
 package com.meshchat.voice
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -9,6 +11,7 @@ import android.media.AudioTrack
 import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.util.Base64
+import androidx.core.content.ContextCompat
 import com.meshchat.core.*
 import com.meshchat.data.database.MessageDao
 import com.meshchat.data.database.MessageEntity
@@ -112,6 +115,8 @@ class VoiceEngine @Inject constructor(
         scope: CoroutineScope
     ) {
         if (isTransmitting) return
+        // The UI asks for RECORD_AUDIO before push-to-talk, but the user can revoke it at any time.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         if (_activeSession.value != null) {
             // Someone else is speaking — reject and emit BUSY
             _sessionFlow.emit(
