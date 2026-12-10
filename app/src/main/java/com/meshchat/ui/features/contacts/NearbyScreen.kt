@@ -1,5 +1,7 @@
 package com.meshchat.ui.features.contacts
 
+import com.meshchat.ui.components.LocalNavClearance
+import androidx.compose.foundation.layout.PaddingValues
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -140,7 +142,8 @@ fun NearbyScreen(
                             LazyColumn(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .weight(1f)
+                                    .weight(1f),
+                                contentPadding = PaddingValues(bottom = LocalNavClearance.current)
                             ) {
                                 items(
                                     items = sortedPeers,

@@ -2,7 +2,7 @@ package com.meshchat.core
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Remembers recently seen packet IDs so duplicates and replays are dropped.

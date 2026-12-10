@@ -123,7 +123,7 @@ class BroadcastViewModel @Inject constructor(
             BroadcastMessage(
                 msgId = msg.id,
                 senderName = msg.senderName,
-                senderAvatarColor = if (msg.isOutgoing) 0xFF00E87A else 0xFF00D4FF,
+                senderAvatarColor = if (msg.isOutgoing) 0xFF6FD7A3 else 0xFF9CCBDB,
                 text = msg.text,
                 timestamp = msg.timestamp,
                 isOutgoing = msg.isOutgoing,
