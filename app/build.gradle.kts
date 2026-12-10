@@ -43,6 +43,11 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // Print every issue to the CI log (the HTML report is also uploaded).
+        textReport = true
+        textOutput = file("stdout")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
