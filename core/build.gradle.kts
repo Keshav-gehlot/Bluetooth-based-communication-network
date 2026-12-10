@@ -1,4 +1,4 @@
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.jetbrains.kotlin.multiplatform)
@@ -7,20 +7,13 @@ plugins {
 }
 
 kotlin {
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
     androidTarget {
-        compilations.all {
-            kotlinOptions {
-                jvmTarget = "17"
-            }
-        }
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
     
     jvm {
-        compilations.all {
-            kotlinOptions {
-                jvmTarget = "17"
-            }
-        }
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
         testRuns["test"].executionTask.configure {
             useJUnitPlatform()
         }
@@ -49,7 +42,9 @@ kotlin {
 
 android {
     namespace = "com.meshchat.core"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 24
@@ -61,6 +56,3 @@ android {
     }
 }
 
-tasks.withType<KotlinCompile>().configureEach {
-    kotlinOptions.freeCompilerArgs += "-Xexpect-actual-classes"
-}

@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.meshchat.ui.components.LocalNavClearance
 import com.meshchat.ui.components.liquidGlass
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -90,7 +90,7 @@ fun MeshChatNavHost() {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
       CompositionLocalProvider(LocalNavClearance provides clearance) {
-        Box(Modifier.fillMaxSize().haze(hazeState)) {
+        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
         NavHost(
             navController = navController,
             startDestination = Splash
@@ -185,6 +185,7 @@ private fun GlassNavBar(
         modifier
             .shadow(20.dp, shape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.5f))
             .liquidGlass(haze, shape, cs.surfaceContainer)
+            .clip(shape)
             .selectableGroup()
             .height(68.dp)
             .padding(horizontal = 10.dp),
