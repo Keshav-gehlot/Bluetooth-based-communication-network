@@ -60,7 +60,7 @@ fun SplashScreen(
                 fontFamily = OrbitronFamily,
                 fontWeight = FontWeight.Black,
                 fontSize = 42.sp,
-                color = Color(0xFF00E87A),
+                color = Color(0xFF6FD7A3),
                 textAlign = TextAlign.Center
             )
 
@@ -103,7 +103,7 @@ fun PulsingMeshNodeGraphic(modifier: Modifier = Modifier) {
         label = "rotationAngle"
     )
 
-    val greenColor = Color(0xFF00E87A)
+    val greenColor = Color(0xFF6FD7A3)
 
     Canvas(
         modifier = modifier

@@ -1,5 +1,7 @@
 package com.meshchat.ui.features.chats
 
+import com.meshchat.ui.components.LocalNavClearance
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,7 +89,7 @@ fun ChatsScreen(
                     if (conversations.isEmpty()) {
                         EmptyState(message = "No messages yet.\nFind someone in Network!")
                     } else {
-                        LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalNavClearance.current)) {
                             items(conversations) { convo ->
                                 val peer = peers.find { it.nodeId == convo.peerId }
                                 ConversationCard(

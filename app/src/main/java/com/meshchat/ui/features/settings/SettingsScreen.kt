@@ -1,5 +1,7 @@
 package com.meshchat.ui.features.settings
 
+import com.meshchat.ui.components.LocalNavClearance
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +111,7 @@ fun SettingsScreen(
                         .fillMaxSize()
                         .padding(padding)
                         .padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(bottom = LocalNavClearance.current),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {

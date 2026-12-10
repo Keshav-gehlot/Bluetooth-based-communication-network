@@ -15,9 +15,10 @@ val provider = GoogleFont.Provider(
     certificates = R.array.com_google_android_gms_fonts_certs
 )
 
-val orbitronFont = GoogleFont("Orbitron")
+// Archivo replaces Orbitron: still heavy and distinctive for headings, without the sci-fi costume.
+val orbitronFont = GoogleFont("Archivo")
 val dmSansFont = GoogleFont("DM Sans")
-val shareTechMonoFont = GoogleFont("Share Tech Mono")
+val shareTechMonoFont = GoogleFont("IBM Plex Mono")
 
 val OrbitronFamily = FontFamily(
     Font(googleFont = orbitronFont, fontProvider = provider, weight = FontWeight.Black) // 900
