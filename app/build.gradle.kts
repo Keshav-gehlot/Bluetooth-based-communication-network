@@ -44,9 +44,8 @@ android {
         buildConfig = true
     }
     lint {
-        // Print every issue to the CI log (the HTML report is also uploaded).
+        // Text report is printed by CI (the HTML report is also uploaded).
         textReport = true
-        textOutput = file("stdout")
     }
     packaging {
         resources {

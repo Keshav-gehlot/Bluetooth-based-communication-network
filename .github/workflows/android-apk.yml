@@ -70,6 +70,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Print lint findings
+        if: always()
+        run: cat app/build/reports/lint-results-debug.txt 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
