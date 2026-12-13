@@ -83,7 +83,7 @@ class MeshNode(
 
         // 4. Deliver broadcasts and packets addressed to us; a DM for another node is only relayed.
         val forUs = isAddressedToUs(packet.targetId)
-        if (true) {
+        if (packet.targetId == null || forUs) {
             _receivedPackets.emit(packet)
         }
 
