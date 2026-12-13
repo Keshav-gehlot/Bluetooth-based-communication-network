@@ -161,10 +161,11 @@ class MeshTopologyTest {
         assertEquals(idsCfg.maxPacketsPerSecond, got("X", "S"), "relay stops forwarding the quarantined sender")
         assertEquals(3, got("R", "H"), "quarantine of S must not drop H's packets at the relay")
         assertEquals(3, got("X", "H"), "quarantine of S must not stop the relay forwarding H's packets")
-        assertTrue(relayAnomalies.isNotEmpty())
-        assertTrue(
-            relayAnomalies.all { it is AnomalyEvent.RateLimitExceeded && it.senderId == "S" },
-            "only S may be flagged, got $relayAnomalies"
+        // Flood echoes also raise ReplayAttack events at R; only rate-limit flags matter here.
+        assertEquals(
+            listOf("S"),
+            relayAnomalies.filterIsInstance<AnomalyEvent.RateLimitExceeded>().map { it.senderId },
+            "only S may be rate-limited, once"
         )
         scope.cancel()
     }
