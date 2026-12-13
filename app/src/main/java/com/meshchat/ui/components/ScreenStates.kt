@@ -77,10 +77,10 @@ fun ErrorState(
 @Composable
 fun EmptyState(
     message: String,
+    modifier: Modifier = Modifier,
     icon: ImageVector = Icons.Default.Inbox,
     ctaText: String? = null,
-    onCtaClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onCtaClick: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier

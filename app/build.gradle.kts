@@ -46,6 +46,11 @@ android {
     lint {
         // Text report is printed by CI (the HTML report is also uploaded).
         textReport = true
+        // Warnings fixed in the Dec 2026 lint pass: fail the build if any comes back.
+        error += setOf(
+            "InlinedApi", "DefaultLocale", "PrivateResource", "Typos", "UnusedAttribute",
+            "DataExtractionRules", "SelectedPhotoAccess", "ModifierParameter"
+        )
     }
     packaging {
         resources {
