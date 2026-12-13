@@ -290,7 +290,7 @@ fun ChatScreen(
                         }
 
                         Text(
-                            text = String.format("%02d:%02d", seconds / 60, seconds % 60),
+                            text = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60),
                             color = barTextColor,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
