@@ -1,10 +1,11 @@
-# Builds the debug APK on every push to main (or on demand) and publishes it as the
-# rolling "apk-latest" GitHub release, so test phones can download it directly.
+# Gate for main: core JVM tests, then Android lint, then the debug APK. Only a green run on
+# main publishes the rolling "apk-latest" release that test phones download.
 name: Android APK
 
 on:
   push:
-    branches: [main, "ccr-*"]
+    branches: [main, "ccr-*", "autopilot/*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,42 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run core JVM tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:jvmTest --stacktrace
+      - name: Summarise test results (fail if no tests ran)
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(core/build/test-results/jvmTest/*.xml)
+          total=0; failed=0
+          for f in "${files[@]}"; do
+            t=$(grep -o 'tests="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*'); total=$((total + t))
+            x=$(grep -o 'failures="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*'); failed=$((failed + x))
+            echo "$(basename "$f"): $t tests, $x failures"
+          done
+          echo "TOTAL: $total tests, $failed failures"
+          echo "### core JVM tests: $total run, $failed failed" >> "$GITHUB_STEP_SUMMARY"
+          [ "$total" -gt 0 ] || { echo "No tests ran"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-test-report
+          path: core/build/reports/tests/
+
   apk:
+    needs: core-tests
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -30,19 +66,24 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: meshchat-debug-keystore-v1
-      # Core JVM tests are not run here: on main they do not compile against the current
-      # presence model. The fix is on branch autopilot/2026-12-02 (with its own core-tests
-      # workflow) and is waiting for review.
-      - name: Build debug APK
+      - name: Lint and build debug APK
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:lintDebug :app:assembleDebug --stacktrace
+      - name: Print lint findings
+        if: always()
+        run: cat app/build/reports/lint-results-debug.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.html
       - uses: actions/upload-artifact@v4
         with:
           name: meshchat-debug-apk
           path: app/build/outputs/apk/debug/*.apk
       - name: Publish rolling release
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

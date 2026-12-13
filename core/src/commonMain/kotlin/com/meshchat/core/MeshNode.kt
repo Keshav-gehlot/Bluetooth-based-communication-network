@@ -10,9 +10,21 @@ import kotlinx.coroutines.launch
 class MeshNode(
     private val nodeId: String,
     private val config: NodeConfig,
-    private val transport: TransportAdapter
+    private val transport: TransportAdapter,
+    /** Other addresses this node answers to (its other transport's node ID, its username). */
+    aliases: Set<String> = emptySet()
 ) {
-    private val deduplicationCache = DeduplicationCache(config.replayWindowMs)
+    private val localAddresses = (aliases + nodeId).map { it.trim().lowercase() }.toSet()
+
+    /** True when [targetId] names this node; null (broadcast) is not "addressed to us". */
+    private fun isAddressedToUs(targetId: String?) =
+        targetId != null && targetId.trim().lowercase() in localAddresses
+
+    private val deduplicationCache = DeduplicationCache(
+        replayWindowMs = config.replayWindowMs,
+        maxEntries = config.maxDedupEntries,
+        maxClockSkewMs = config.maxClockSkewMs
+    )
     private val idsMonitor = IdsMonitor(config)
 
     private val _receivedPackets = MutableSharedFlow<Packet>(
@@ -43,8 +55,10 @@ class MeshNode(
     }
 
     private suspend fun handleIncomingPacket(packet: Packet) {
-        // 1. Deduplication & Replay Check
-        if (deduplicationCache.isDuplicateOrReplay(packet.id)) {
+        // 1. Deduplication & Replay Check (a stale timestamp is a replay even if the ID was forgotten)
+        if (deduplicationCache.isStale(packet.timestamp) ||
+            deduplicationCache.isDuplicateOrReplay(packet.id)
+        ) {
             if (config.idsEnabled) {
                 idsMonitor.reportReplayAttack(packet.id, packet.senderId)
             }
@@ -67,11 +81,15 @@ class MeshNode(
             }
         }
 
-        // 4. Accept the packet for processing
-        _receivedPackets.emit(packet)
+        // 4. Deliver broadcasts and packets addressed to us; a DM for another node is only relayed.
+        val forUs = isAddressedToUs(packet.targetId)
+        if (packet.targetId == null || forUs) {
+            _receivedPackets.emit(packet)
+        }
 
-        // 5. Flood forwarding (if not targeted strictly to us)
-        if (packet.targetId == null || packet.targetId != nodeId) {
+        // 5. Flood forwarding (everything except packets addressed to us)
+        //    Skip the forward if the next hop would already be at the limit: every receiver would drop it.
+        if (!forUs && packet.hopCount + 1 < config.maxHops) {
             val forwardedPacket = packet.copy(hopCount = packet.hopCount + 1)
             transport.sendPacket(forwardedPacket)
         }

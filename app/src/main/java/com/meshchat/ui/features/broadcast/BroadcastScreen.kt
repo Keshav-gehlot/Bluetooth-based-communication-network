@@ -1,5 +1,6 @@
 package com.meshchat.ui.features.broadcast
 
+import java.util.Locale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -71,6 +72,7 @@ import com.meshchat.ui.components.LoadingState
 import com.meshchat.ui.core.ScreenUiState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -81,7 +83,6 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Mic
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -246,7 +247,7 @@ fun BroadcastScreen(
                         }
 
                         Text(
-                            text = String.format("%02d:%02d", seconds / 60, seconds % 60),
+                            text = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60),
                             color = barTextColor,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
@@ -461,7 +462,7 @@ fun BroadcastCard(message: BroadcastMessage, totalOnline: Int) {
                         )
                     }
                     Text(
-                        text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.timestamp)),
+                        text = SimpleDateFormat("HH:mm", LocalConfiguration.current.locales[0]).format(Date(message.timestamp)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -519,7 +520,7 @@ fun VoiceMessageBubble(
         val totalSecs = ms / 1000
         val minutes = totalSecs / 60
         val seconds = totalSecs % 60
-        return String.format("%d:%02d", minutes, seconds)
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
     }
 
     Row(

@@ -1,5 +1,6 @@
 package com.meshchat.ui.features.chat
 
+import java.util.Locale
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -289,7 +290,7 @@ fun ChatScreen(
                         }
 
                         Text(
-                            text = String.format("%02d:%02d", seconds / 60, seconds % 60),
+                            text = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60),
                             color = barTextColor,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold
@@ -700,7 +701,7 @@ fun VoiceMessageBubble(
         val totalSecs = ms / 1000
         val minutes = totalSecs / 60
         val seconds = totalSecs % 60
-        return String.format("%d:%02d", minutes, seconds)
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
     }
 
     Row(

@@ -1,5 +1,6 @@
 package com.meshchat.voice
 
+import android.os.Build
 import android.media.MediaCodec
 import android.media.MediaFormat
 import java.nio.ByteBuffer
@@ -16,7 +17,9 @@ class OpusEncoder(private val bitrate: Int) {
             ).apply {
                 setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
                 setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, VoiceBitratePolicy.FRAME_SIZE_BYTES * 2)
-                setInteger(MediaFormat.KEY_LATENCY, 0)  // low-latency mode
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    setInteger(MediaFormat.KEY_LATENCY, 0)  // low-latency mode (API 26+)
+                }
             }
             configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             start()

@@ -11,6 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Updated to the current presence model: peers are keyed by lower-cased username, with BT and WiFi node IDs. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresenceManagerTest {
 
@@ -21,122 +22,70 @@ class PresenceManagerTest {
         presenceManager = PresenceManager()
     }
 
+    private fun presencePacket(
+        username: String,
+        timestamp: Long,
+        type: PacketType = PacketType.PRESENCE,
+        hopCount: Int = 0,
+        avatarSeed: String = "seed-$username",
+    ): Packet {
+        val payload = PresencePayload(
+            username = username,
+            btNodeId = "bt-peer123",
+            wifiNodeId = "wifi-peer123",
+            avatarSeed = avatarSeed,
+            activeTransport = TransportMode.values().first(),
+            timestamp = timestamp,
+            usernameClaimed = true,
+        )
+        return Packet(
+            id = "packet-$timestamp-$type",
+            type = type,
+            senderId = "bt-peer123",
+            payload = Json.encodeToString(payload).toByteArray(Charsets.UTF_8),
+            timestamp = timestamp,
+            hopCount = hopCount,
+        )
+    }
+
     @Test
     fun testHandlePresencePacketSuccess() = runTest {
-        val payload = PresencePayload(
-            nodeId = "peer123",
-            displayName = "Test User",
-            avatarSeed = "seed123",
-            timestamp = 1000L
-        )
-        val payloadBytes = Json.encodeToString(payload).toByteArray(Charsets.UTF_8)
-        val packet = Packet(
-            id = "packet1",
-            type = PacketType.SYSTEM,
-            senderId = "peer123",
-            payload = payloadBytes,
-            timestamp = 1000L,
-            hopCount = 1
-        )
+        presenceManager.handlePresencePacket(presencePacket("Test User", 1000L, hopCount = 1, avatarSeed = "seed123"))
 
-        presenceManager.handlePresencePacket(packet)
-
-        val peer = presenceManager.peers.value["peer123"]
+        val peer = presenceManager.getPeerByUsername("test user")
         assertTrue(peer != null)
-        assertEquals("Test User", peer.displayName)
+        assertEquals("Test User", peer.username)
         assertEquals("seed123", peer.avatarSeed)
         assertEquals(1000L, peer.lastSeen)
         assertTrue(peer.isOnline)
         assertEquals(2, peer.hopDistance) // hopCount + 1
+        assertEquals(peer, presenceManager.getPeerByBtId("bt-peer123"))
+        assertEquals(peer, presenceManager.getPeerByWifiId("wifi-peer123"))
     }
 
     @Test
-    fun testHandlePresencePacketIgnoresNonSystemType() = runTest {
-        val payload = PresencePayload(
-            nodeId = "peer123",
-            displayName = "Test User",
-            avatarSeed = "seed123",
-            timestamp = 1000L
-        )
-        val payloadBytes = Json.encodeToString(payload).toByteArray(Charsets.UTF_8)
-        val packet = Packet(
-            id = "packet1",
-            type = PacketType.CHAT, // non-system type
-            senderId = "peer123",
-            payload = payloadBytes,
-            timestamp = 1000L,
-            hopCount = 1
-        )
-
-        presenceManager.handlePresencePacket(packet)
-
-        assertNull(presenceManager.peers.value["peer123"])
+    fun testHandlePresencePacketIgnoresNonPresenceType() = runTest {
+        presenceManager.handlePresencePacket(presencePacket("Test User", 1000L, type = PacketType.CHAT))
+        assertNull(presenceManager.getPeerByUsername("test user"))
     }
 
     @Test
     fun testHandlePresencePacketIgnoresOlderTimestamp() = runTest {
-        val payloadNew = PresencePayload(
-            nodeId = "peer123",
-            displayName = "New User",
-            avatarSeed = "seedNew",
-            timestamp = 2000L
-        )
-        val packetNew = Packet(
-            id = "packet2",
-            type = PacketType.SYSTEM,
-            senderId = "peer123",
-            payload = Json.encodeToString(payloadNew).toByteArray(Charsets.UTF_8),
-            timestamp = 2000L,
-            hopCount = 0
-        )
+        presenceManager.handlePresencePacket(presencePacket("Test User", 2000L, avatarSeed = "seedNew"))
+        presenceManager.handlePresencePacket(presencePacket("Test User", 1000L, avatarSeed = "seedOld")) // arrives late
 
-        presenceManager.handlePresencePacket(packetNew)
-
-        // Older packet arriving late
-        val payloadOld = PresencePayload(
-            nodeId = "peer123",
-            displayName = "Old User",
-            avatarSeed = "seedOld",
-            timestamp = 1000L
-        )
-        val packetOld = Packet(
-            id = "packet1",
-            type = PacketType.SYSTEM,
-            senderId = "peer123",
-            payload = Json.encodeToString(payloadOld).toByteArray(Charsets.UTF_8),
-            timestamp = 1000L,
-            hopCount = 0
-        )
-
-        presenceManager.handlePresencePacket(packetOld)
-
-        val peer = presenceManager.peers.value["peer123"]
+        val peer = presenceManager.getPeerByUsername("test user")
         assertTrue(peer != null)
-        assertEquals("New User", peer.displayName) // still the new user info
+        assertEquals("seedNew", peer.avatarSeed)
         assertEquals(2000L, peer.lastSeen)
     }
 
     @Test
     fun testSetPeerOffline() = runTest {
-        val payload = PresencePayload(
-            nodeId = "peer123",
-            displayName = "Test User",
-            avatarSeed = "seed123",
-            timestamp = 1000L
-        )
-        val packet = Packet(
-            id = "packet1",
-            type = PacketType.SYSTEM,
-            senderId = "peer123",
-            payload = Json.encodeToString(payload).toByteArray(Charsets.UTF_8),
-            timestamp = 1000L,
-            hopCount = 0
-        )
+        presenceManager.handlePresencePacket(presencePacket("Test User", 1000L))
+        assertTrue(presenceManager.getPeerByUsername("test user")?.isOnline == true)
 
-        presenceManager.handlePresencePacket(packet)
-        assertTrue(presenceManager.peers.value["peer123"]?.isOnline == true)
-
-        presenceManager.setPeerOffline("peer123")
-        assertFalse(presenceManager.peers.value["peer123"]?.isOnline == true)
+        presenceManager.setPeerOffline("bt-peer123")
+        assertFalse(presenceManager.getPeerByUsername("test user")?.isOnline == true)
     }
 }

@@ -101,7 +101,8 @@ class ChatRepositoryImpl @Inject constructor(
                             maxHops = savedMaxHops,
                             idsEnabled = savedIdsEnabled
                         ),
-                        transport = transport
+                        transport = transport,
+                        aliases = setOf(identity.btNodeId, identity.wifiNodeId, identity.username)
                     )
                     meshNode = node
                     claimProtocol.setMeshNode(node)
