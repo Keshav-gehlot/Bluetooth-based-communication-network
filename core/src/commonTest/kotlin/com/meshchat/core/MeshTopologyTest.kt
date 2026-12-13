@@ -195,4 +195,49 @@ class MeshTopologyTest {
         assertEquals(emptyList(), anomalies.filterIsInstance<AnomalyEvent.RateLimitExceeded>())
         scope.cancel()
     }
+
+    // ── Targeted (DM) packets: relays forward them but never deliver them locally ──
+
+    private fun dm(id: String, from: String, to: String) =
+        Packet(id, PacketType.CHAT, from, to, ByteArray(0), Clock.System.now().toEpochMilliseconds(), 0)
+
+    @Test
+    fun directMessageIsRelayedButOnlyDeliveredToItsTarget() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job())
+        val ids = listOf("A", "B", "C")
+        val net = Net().apply { link("A", "B"); link("B", "C") }
+        val nodes = build(ids, net, scope)
+        advanceUntilIdle()
+
+        nodes.getValue("A").first.sendPacket(dm("dm-1", "A", "C"))
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), nodes.getValue("B").second.map { it.id }, "relay must not deliver a DM for C")
+        assertEquals(1, net.transports.getValue("B").sent, "relay still forwards it")
+        assertEquals(listOf("dm-1"), nodes.getValue("C").second.map { it.id })
+        assertEquals(0, net.transports.getValue("C").sent, "target does not re-flood a DM addressed to it")
+        scope.cancel()
+    }
+
+    @Test
+    fun directMessageToAnAliasIsDeliveredCaseInsensitively() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job())
+        val net = Net().apply { link("A", "B") }
+        val a = MeshNode("A", cfg, net.LinkedTransport("A").also { net.transports["A"] = it })
+        val bTransport = net.LinkedTransport("B").also { net.transports["B"] = it }
+        val b = MeshNode("BT-B", cfg, bTransport, aliases = setOf("WIFI-B", "Keshav"))
+        a.start(scope); b.start(scope)
+        val got = mutableListOf<Packet>()
+        scope.launch { b.receivedPackets.toList(got) }
+        advanceUntilIdle()
+
+        a.sendPacket(dm("by-name", "A", "keshav "))
+        a.sendPacket(dm("by-wifi", "A", "WIFI-B"))
+        a.sendPacket(dm("other", "A", "someone-else"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("by-name", "by-wifi"), got.map { it.id })
+        assertEquals(1, bTransport.sent, "only the DM for someone else is forwarded")
+        scope.cancel()
+    }
 }
