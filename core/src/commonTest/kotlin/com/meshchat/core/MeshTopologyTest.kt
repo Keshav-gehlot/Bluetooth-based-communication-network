@@ -46,10 +46,12 @@ class MeshTopologyTest {
     // Rate limiting is per sender and not under test here.
     private val cfg = NodeConfig(maxHops = 3, idsEnabled = false)
 
-    private fun TestScope.build(ids: List<String>, net: Net, scope: CoroutineScope): Map<String, Pair<MeshNode, MutableList<Packet>>> =
+    private fun TestScope.build(
+        ids: List<String>, net: Net, scope: CoroutineScope, config: NodeConfig = cfg
+    ): Map<String, Pair<MeshNode, MutableList<Packet>>> =
         ids.associateWith { id ->
             val t = net.LinkedTransport(id).also { net.transports[id] = it }
-            val node = MeshNode(id, cfg, t)
+            val node = MeshNode(id, config, t)
             node.start(scope)
             val got = mutableListOf<Packet>()
             scope.launch { node.receivedPackets.toList(got) }
@@ -128,6 +130,68 @@ class MeshTopologyTest {
         assertEquals(listOf("heal-1"), nodes.getValue("D").second.map { it.id })
 
         net.unlink("B", "C")
+        scope.cancel()
+    }
+
+    // ── IDS on a multi-node network: quarantine is per original sender, never per link ──
+
+    private val idsCfg = NodeConfig(maxHops = 3, idsEnabled = true, maxPacketsPerSecond = 5)
+
+    @Test
+    fun floodingSenderIsQuarantinedButOthersStillFlowThroughTheRelay() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job())
+        // S (spammer) and H (honest) both reach X only through relay R.
+        val net = Net().apply { link("S", "R"); link("H", "R"); link("R", "X") }
+        val nodes = build(listOf("S", "H", "R", "X"), net, scope, idsCfg)
+        val relayAnomalies = mutableListOf<AnomalyEvent>()
+        scope.launch { nodes.getValue("R").first.anomalies.toList(relayAnomalies) }
+        advanceUntilIdle()
+
+        repeat(15) { i ->
+            nodes.getValue("S").first.sendPacket(pkt("spam-$i", "S"))
+            advanceUntilIdle()
+        }
+        repeat(3) { i ->
+            nodes.getValue("H").first.sendPacket(pkt("ok-$i", "H"))
+            advanceUntilIdle()
+        }
+
+        fun got(node: String, from: String) = nodes.getValue(node).second.count { it.senderId == from }
+        assertEquals(idsCfg.maxPacketsPerSecond, got("R", "S"), "relay accepts S up to the rate limit, then quarantines S")
+        assertEquals(idsCfg.maxPacketsPerSecond, got("X", "S"), "relay stops forwarding the quarantined sender")
+        assertEquals(3, got("R", "H"), "quarantine of S must not drop H's packets at the relay")
+        assertEquals(3, got("X", "H"), "quarantine of S must not stop the relay forwarding H's packets")
+        assertTrue(relayAnomalies.isNotEmpty())
+        assertTrue(
+            relayAnomalies.all { it is AnomalyEvent.RateLimitExceeded && it.senderId == "S" },
+            "only S may be flagged, got $relayAnomalies"
+        )
+        scope.cancel()
+    }
+
+    @Test
+    fun relayCarryingManyHonestSendersIsNotRateLimitedAsOne() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job())
+        // Four senders, each under the limit, all funnelled through R to X: X sees well over
+        // maxPacketsPerSecond packets from one neighbour, but no single sender exceeds it.
+        val senders = listOf("A", "B", "C", "D")
+        val net = Net().apply { senders.forEach { link(it, "R") }; link("R", "X") }
+        val nodes = build(senders + listOf("R", "X"), net, scope, idsCfg)
+        val anomalies = mutableListOf<AnomalyEvent>()
+        scope.launch { nodes.getValue("X").first.anomalies.toList(anomalies) }
+        scope.launch { nodes.getValue("R").first.anomalies.toList(anomalies) }
+        advanceUntilIdle()
+
+        val perSender = idsCfg.maxPacketsPerSecond - 1
+        repeat(perSender) { i ->
+            senders.forEach { s ->
+                nodes.getValue(s).first.sendPacket(pkt("$s-$i", s))
+                advanceUntilIdle()
+            }
+        }
+
+        assertEquals(senders.size * perSender, nodes.getValue("X").second.size, "every packet reaches X")
+        assertEquals(emptyList(), anomalies.filterIsInstance<AnomalyEvent.RateLimitExceeded>())
         scope.cancel()
     }
 }
