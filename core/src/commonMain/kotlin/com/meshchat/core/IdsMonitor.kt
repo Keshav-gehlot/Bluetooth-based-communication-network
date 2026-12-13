@@ -31,12 +31,12 @@ class IdsMonitor(
     suspend fun inspect(packet: Packet): InspectResult = mutex.withLock {
         val now = Clock.System.now().toEpochMilliseconds()
         
-        val quarantinedAt = quarantine["*"]
+        val quarantinedAt = quarantine[packet.senderId]
         if (quarantinedAt != null) {
             if (now - quarantinedAt < QUARANTINE_DURATION_MS) {
                 return@withLock InspectResult.QUARANTINED
             } else {
-                quarantine.remove("*") // Quarantine expired
+                quarantine.remove(packet.senderId) // Quarantine expired
             }
         }
 
@@ -47,7 +47,7 @@ class IdsMonitor(
         }
 
         if (window.size > config.maxPacketsPerSecond) {
-            quarantine["*"] = now
+            quarantine[packet.senderId] = now
             _anomalies.trySend(AnomalyEvent.RateLimitExceeded(packet.senderId))
             return@withLock InspectResult.QUARANTINED
         }
